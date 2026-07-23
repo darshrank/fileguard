@@ -9,13 +9,8 @@ private:
 
     public:
     FileGuard(const char* filename, const char* mode) {
-        try{
-            f = fopen(filename, mode);
-            if(!f) throw std::runtime_error("something went wrong in constructor");
-        } catch (const std::exception& e){
-            std::cout<< e.what() <<"\n";
-            throw;
-        }
+        f = fopen(filename, mode);
+        if(!f) throw std::runtime_error("failed to open the file");
     }
 
     FileGuard(const FileGuard& f) = delete;
@@ -25,6 +20,15 @@ private:
     FileGuard(FileGuard&& p) {
         f = p.get();
         p.f = nullptr;
+    }
+
+    FileGuard& operator=(FileGuard&& p) noexcept {
+        if(this != &p) {
+            if(f) fclose(f);
+            f = p.f;
+            p.f = nullptr;
+        }
+        return *this;
     }
     
     FILE* get() {
@@ -38,8 +42,16 @@ private:
 };
 
 int main() {
-    FileGuard f("test.txt", "w");
-    fprintf(f.get(), "hello\n");
-    fflush(f.get());
-    throw std::runtime_error("oops");
+    try{
+        FileGuard f1("a.txt", "w");
+        FileGuard f2("b.txt", "w");
+        f1 = std::move(f2);
+        FileGuard f3(std::move(f1));
+        fprintf(f3.get(), "hello\n");
+        fflush(f3.get());
+        throw std::runtime_error("oops");
+    } catch (const std::exception& e) {
+        std::cout<< "caught: "<<e.what() <<"\n";
+    }
+    
 }
